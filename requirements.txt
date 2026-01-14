@@ -3,5 +3,4 @@ tensorflow
 numpy
 pillow
 pillow-heif
-tensorflowjs
 requests
