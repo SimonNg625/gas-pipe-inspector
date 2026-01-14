@@ -20,55 +20,24 @@ st.title("🛠️ Gas Pipe Inspector")
 st.write("Upload a photo to detect defects.")
 
 # --- MODEL LOADING LOGIC ---
-# We use @st.cache_resource so this only runs once when the app starts
+# --- MODEL LOADING LOGIC ---
 @st.cache_resource
 def load_model():
-    MODEL_ID = "A9tPZZssS"
-    BASE_URL = f"https://teachablemachine.withgoogle.com/models/{MODEL_ID}/"
-    DOWNLOAD_DIR = "raw_model_files"
-    CONVERTED_DIR = "my_converted_model"
+    # Since we uploaded the files directly to GitHub, 
+    # the model is in the current directory (".")
+    MODEL_DIR = "." 
+    
+    # 1. Load the model directly from local files
+    try:
+        model_layer = tf.keras.layers.TFSMLayer(MODEL_DIR, call_endpoint='serving_default')
+    except OSError:
+        st.error("❌ Model files not found! Did you upload 'saved_model.pb' and the 'variables' folder to GitHub?")
+        st.stop()
 
-    # 1. Check if we need to download/convert
-    if not os.path.exists(CONVERTED_DIR):
-        with st.spinner(f"Downloading and Converting Model ({MODEL_ID})... This takes 30s the first time."):
-            # Clean up old runs
-            if os.path.exists(DOWNLOAD_DIR): shutil.rmtree(DOWNLOAD_DIR)
-            os.makedirs(DOWNLOAD_DIR)
-
-            # Download Files
-            for jf in ["model.json", "metadata.json"]:
-                r = requests.get(BASE_URL + jf)
-                with open(os.path.join(DOWNLOAD_DIR, jf), "wb") as f:
-                    f.write(r.content)
-
-            # Download Weights
-            with open(os.path.join(DOWNLOAD_DIR, "model.json"), "r") as f:
-                model_json = json.load(f)
-            
-            for group in model_json.get("weightsManifest", []):
-                for bin_path in group["paths"]:
-                    r = requests.get(BASE_URL + bin_path)
-                    with open(os.path.join(DOWNLOAD_DIR, bin_path), "wb") as f:
-                        f.write(r.content)
-            
-            # Convert Model (Using System Command)
-            # Note: We must ensure tensorflowjs is in the path
-            command = [
-                "tensorflowjs_converter", 
-                "--input_format=tfjs_layers_model", 
-                "--output_format=keras_saved_model", 
-                f"{DOWNLOAD_DIR}/model.json", 
-                CONVERTED_DIR
-            ]
-            subprocess.run(command, check=True)
-
-    # 2. Load the converted model
-    model_layer = tf.keras.layers.TFSMLayer(CONVERTED_DIR, call_endpoint='serving_default')
-
-    # 3. Load Labels
+    # 2. Load Labels
     labels = []
     try:
-        with open(os.path.join(DOWNLOAD_DIR, "metadata.json"), "r") as f:
+        with open("metadata.json", "r") as f:
             labels = json.load(f)['labels']
     except:
         labels = None
@@ -146,4 +115,5 @@ with tab2:
                             label, conf, _ = predict_image(f)
                             results.append({"Filename": filename, "Prediction": label, "Confidence": f"{conf:.1f}%"})
             
+
             st.dataframe(results)
